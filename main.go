@@ -5,10 +5,11 @@ import (
 	"runtime"
 
 	"github.com/wailsapp/wails/v2"
-	"github.com/wailsapp/wails/v2/pkg/options"
-	"github.com/wailsapp/wails/v2/pkg/options/assetserver"
 	"github.com/wailsapp/wails/v2/pkg/menu"
 	"github.com/wailsapp/wails/v2/pkg/menu/keys"
+	"github.com/wailsapp/wails/v2/pkg/options"
+	"github.com/wailsapp/wails/v2/pkg/options/assetserver"
+	wailsRuntime "github.com/wailsapp/wails/v2/pkg/runtime"
 )
 
 //go:embed all:frontend/dist
@@ -21,12 +22,12 @@ func main() {
 	// Define Menu
 	appMenu := menu.NewMenu()
 	fileMenu := appMenu.AddSubmenu("File")
-	fileMenu.AddAction("New Database", keys.CmdOrCtrl("n"), false, func(_ *menu.CallbackData) {
+	fileMenu.AddText("New Database", keys.CmdOrCtrl("n"), func(_ *menu.CallbackData) {
 		// We could trigger an event to the frontend or call an App method
 	})
 	fileMenu.AddSeparator()
-	fileMenu.AddAction("Quit", keys.CmdOrCtrl("q"), false, func(_ *menu.CallbackData) {
-		wails.Quit(app.ctx)
+	fileMenu.AddText("Quit", keys.CmdOrCtrl("q"), func(_ *menu.CallbackData) {
+		wailsRuntime.Quit(app.ctx)
 	})
 
 	if runtime.GOOS == "darwin" {
