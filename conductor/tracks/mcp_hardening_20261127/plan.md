@@ -17,3 +17,6 @@
     - [x] Write tests verifying no PII or financial figures are emitted in error/log paths
     - [x] Run `go test -cover ./...` and verify >80% coverage on modified packages
 - [x] Task: Conductor - User Manual Verification 'Phase 2: Accounting Validation & Hardening' (Protocol in workflow.md)
+
+## Phase: Review Fixes
+- [x] Task: Apply review suggestions 401a4f3
