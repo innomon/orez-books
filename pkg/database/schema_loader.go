@@ -97,25 +97,49 @@ func (l *SchemaLoader) loadDirectory(path string) (SchemaMap, error) {
 }
 
 func (l *SchemaLoader) combineSchemas(base *Schema, override *Schema) *Schema {
-	// Deep copy base and override
-	// For simplicity in this port, we merge fields by fieldname
+	// Deep copy without mutating base or override
+	combined := *base
+	if override.Name != "" {
+		combined.Name = override.Name
+	}
+	if override.Label != "" {
+		combined.Label = override.Label
+	}
+	if override.TitleField != "" {
+		combined.TitleField = override.TitleField
+	}
+	if override.Naming != "" {
+		combined.Naming = override.Naming
+	}
+	combined.IsAbstract = override.IsAbstract
+	combined.IsSingle = base.IsSingle || override.IsSingle
+	combined.IsChild = base.IsChild || override.IsChild
+	combined.IsTree = base.IsTree || override.IsTree
+	combined.IsSubmittable = base.IsSubmittable || override.IsSubmittable
+	combined.Extends = ""
+
 	fieldMap := make(map[string]Field)
+	var order []string
 	for _, f := range base.Fields {
+		if _, exists := fieldMap[f.Fieldname]; !exists {
+			order = append(order, f.Fieldname)
+		}
 		fieldMap[f.Fieldname] = f
 	}
 	for _, f := range override.Fields {
+		if _, exists := fieldMap[f.Fieldname]; !exists {
+			order = append(order, f.Fieldname)
+		}
 		fieldMap[f.Fieldname] = f
 	}
 
-	newFields := make([]Field, 0, len(fieldMap))
-	// Maintain some order or just append
-	for _, f := range fieldMap {
-		newFields = append(newFields, f)
+	newFields := make([]Field, 0, len(order))
+	for _, name := range order {
+		newFields = append(newFields, fieldMap[name])
 	}
 
-	base.Fields = newFields
-	// Merge other properties if needed
-	return base
+	combined.Fields = newFields
+	return &combined
 }
 
 func (l *SchemaLoader) resolveInheritance() {

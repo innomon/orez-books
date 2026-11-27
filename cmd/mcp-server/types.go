@@ -215,6 +215,21 @@ type UpdatePartyResult struct {
 	Name    string `json:"name"`
 }
 
+// CreatePaymentArgs contains parameters for recording a payment against an invoice.
+type CreatePaymentArgs struct {
+	InvoiceID string  `json:"invoice_id" jsonschema:"required,Sales or Purchase Invoice ID/Name"`
+	Amount    float64 `json:"amount" jsonschema:"required,Payment amount (must be > 0 and <= outstanding amount)"`
+	Date      string  `json:"date" jsonschema:"required,Payment date (YYYY-MM-DD)"`
+	Account   string  `json:"account" jsonschema:"required,Bank or Cash ledger account name"`
+}
+
+// CreatePaymentResult is the response returned after recording a payment.
+type CreatePaymentResult struct {
+	Success bool   `json:"success"`
+	Name    string `json:"name"`
+}
+
+
 
 
 

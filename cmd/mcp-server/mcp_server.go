@@ -105,6 +105,11 @@ func (m *MCPServer) registerTools() {
 	}, m.createInvoice)
 
 	mcp.AddTool(m.server, &mcp.Tool{
+		Name:        "create_payment",
+		Description: "Record a payment against a Sales or Purchase invoice",
+	}, m.createPayment)
+
+	mcp.AddTool(m.server, &mcp.Tool{
 		Name:        "create_journal_entry",
 		Description: "Create a manual or automated Journal Entry (Bank, Cash, Contra, etc.)",
 	}, m.createJournalEntry)
@@ -704,6 +709,184 @@ func (m *MCPServer) createInvoice(ctx context.Context, req *mcp.CallToolRequest,
 	return &mcp.CallToolResult{
 		Content: []mcp.Content{&mcp.TextContent{Text: fmt.Sprintf("%s %s created successfully", args.Type, invoiceName)}},
 	}, CreateInvoiceResult{Success: true, Name: invoiceName}, nil
+}
+
+// createPayment handles the create_payment tool call.
+func (m *MCPServer) createPayment(ctx context.Context, req *mcp.CallToolRequest, args CreatePaymentArgs) (*mcp.CallToolResult, CreatePaymentResult, error) {
+	if args.InvoiceID == "" || args.Account == "" || args.Date == "" {
+		return &mcp.CallToolResult{
+			Content: []mcp.Content{&mcp.TextContent{Text: "invoice_id, account, and date are required"}},
+			IsError: true,
+		}, CreatePaymentResult{Success: false}, nil
+	}
+	if args.Amount <= 0 {
+		return &mcp.CallToolResult{
+			Content: []mcp.Content{&mcp.TextContent{Text: fmt.Sprintf("Payment amount must be positive, got %.2f", args.Amount)}},
+			IsError: true,
+		}, CreatePaymentResult{Success: false}, nil
+	}
+
+	db := m.dbManager.GetDB()
+	now := time.Now().Format("2006-01-02 15:04:05")
+	paymentName := m.generateName("PAY")
+
+	err := db.Transaction(func(tx *gorm.DB) error {
+		// Validate payment account exists and is a non-group Bank/Cash account
+		var accInfo struct {
+			IsGroup     int    `gorm:"column:isGroup"`
+			AccountType string `gorm:"column:accountType"`
+		}
+		res := tx.Table("Account").Where("name = ?", args.Account).Select("isGroup, accountType").Scan(&accInfo)
+		if res.Error != nil {
+			return res.Error
+		}
+		if res.RowsAffected == 0 {
+			return fmt.Errorf("payment account %q not found", args.Account)
+		}
+		if accInfo.IsGroup != 0 {
+			return fmt.Errorf("payment account %q is a group account; specify a leaf Bank or Cash account", args.Account)
+		}
+
+		// Locate invoice in SalesInvoice or PurchaseInvoice
+		type invRow struct {
+			Party             string  `gorm:"column:party"`
+			Account           string  `gorm:"column:account"`
+			OutstandingAmount float64 `gorm:"column:outstandingAmount"`
+			Cancelled         int     `gorm:"column:cancelled"`
+		}
+		var inv invRow
+		invTable := "SalesInvoice"
+		paymentType := "Receive"
+
+		invRes := tx.Table("SalesInvoice").Where("name = ?", args.InvoiceID).Select("party, account, outstandingAmount, cancelled").Scan(&inv)
+		if invRes.Error != nil {
+			return invRes.Error
+		}
+		if invRes.RowsAffected == 0 {
+			invTable = "PurchaseInvoice"
+			paymentType = "Pay"
+			invRes = tx.Table("PurchaseInvoice").Where("name = ?", args.InvoiceID).Select("party, account, outstandingAmount, cancelled").Scan(&inv)
+			if invRes.Error != nil {
+				return invRes.Error
+			}
+			if invRes.RowsAffected == 0 {
+				return fmt.Errorf("invoice %q not found in SalesInvoice or PurchaseInvoice", args.InvoiceID)
+			}
+		}
+
+		if inv.Cancelled != 0 {
+			return fmt.Errorf("invoice %q is cancelled", args.InvoiceID)
+		}
+		if args.Amount > inv.OutstandingAmount {
+			return fmt.Errorf("payment amount %.2f exceeds invoice %q outstanding amount %.2f", args.Amount, args.InvoiceID, inv.OutstandingAmount)
+		}
+
+		// Create Payment record
+		paymentRow := map[string]interface{}{
+			"name":           paymentName,
+			"party":          inv.Party,
+			"date":           args.Date,
+			"paymentType":    paymentType,
+			"account":        inv.Account,
+			"paymentAccount": args.Account,
+			"paymentMethod":  "Cash",
+			"amount":         args.Amount,
+			"submitted":      1,
+			"cancelled":      0,
+			"created":        now,
+			"modified":       now,
+			"createdBy":      "mcp-server",
+			"modifiedBy":     "mcp-server",
+		}
+		if err := tx.Table("Payment").Create(&paymentRow).Error; err != nil {
+			return err
+		}
+
+		// Create PaymentFor child record
+		paymentForRow := map[string]interface{}{
+			"name":            m.generateName("PF"),
+			"idx":             0,
+			"parent":          paymentName,
+			"parentSchemaName": "Payment",
+			"parentFieldname": "references",
+			"referenceType":   invTable,
+			"referenceName":   args.InvoiceID,
+			"amount":          args.Amount,
+		}
+		if err := tx.Table("PaymentFor").Create(&paymentForRow).Error; err != nil {
+			return err
+		}
+
+		// Update invoice outstanding amount
+		newOutstanding := inv.OutstandingAmount - args.Amount
+		if err := tx.Table(invTable).Where("name = ?", args.InvoiceID).Updates(map[string]interface{}{
+			"outstandingAmount": newOutstanding,
+			"modified":          now,
+		}).Error; err != nil {
+			return err
+		}
+
+		// Post balanced AccountingLedgerEntry rows
+		var debitAccount, creditAccount string
+		if paymentType == "Receive" {
+			debitAccount = args.Account
+			creditAccount = inv.Account
+		} else {
+			debitAccount = inv.Account
+			creditAccount = args.Account
+		}
+
+		entries := []map[string]interface{}{
+			{
+				"name":          m.generateName("ALE"),
+				"date":          args.Date,
+				"party":         inv.Party,
+				"account":       debitAccount,
+				"debit":         args.Amount,
+				"credit":        0.0,
+				"referenceType": "Payment",
+				"referenceName": paymentName,
+				"reverted":      0,
+				"created":       now,
+				"modified":      now,
+				"createdBy":     "mcp-server",
+				"modifiedBy":    "mcp-server",
+			},
+			{
+				"name":          m.generateName("ALE"),
+				"date":          args.Date,
+				"party":         inv.Party,
+				"account":       creditAccount,
+				"debit":         0.0,
+				"credit":        args.Amount,
+				"referenceType": "Payment",
+				"referenceName": paymentName,
+				"reverted":      0,
+				"created":       now,
+				"modified":      now,
+				"createdBy":     "mcp-server",
+				"modifiedBy":    "mcp-server",
+			},
+		}
+		for _, entry := range entries {
+			if err := tx.Table("AccountingLedgerEntry").Create(&entry).Error; err != nil {
+				return err
+			}
+		}
+
+		return nil
+	})
+
+	if err != nil {
+		return &mcp.CallToolResult{
+			Content: []mcp.Content{&mcp.TextContent{Text: fmt.Sprintf("Error creating payment: %v", err)}},
+			IsError: true,
+		}, CreatePaymentResult{Success: false}, nil
+	}
+
+	return &mcp.CallToolResult{
+		Content: []mcp.Content{&mcp.TextContent{Text: fmt.Sprintf("Payment %s created successfully for %s", paymentName, args.InvoiceID)}},
+	}, CreatePaymentResult{Success: true, Name: paymentName}, nil
 }
 
 // createJournalEntry handles the create_journal_entry tool call.

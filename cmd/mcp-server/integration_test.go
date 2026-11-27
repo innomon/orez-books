@@ -30,8 +30,6 @@ func TestMCP_Integration(t *testing.T) {
 		"rootType":    "Asset",
 		"accountType": "Cash",
 		"isGroup":     0,
-		"submitted":   0,
-		"cancelled":   0,
 		"lft":         1,
 		"rgt":         2,
 		"created":     now,

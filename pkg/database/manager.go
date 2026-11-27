@@ -128,7 +128,7 @@ func (m *Manager) MigrateFromSchemas(countryCode string) error {
 func (m *Manager) createTableFromSchema(schema *Schema) error {
 	var columns []string
 	for _, field := range schema.Fields {
-		if field.Computed {
+		if field.Computed || field.Fieldtype == FieldTypeTable || field.Fieldtype == FieldTypeButton {
 			continue
 		}
 
