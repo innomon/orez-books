@@ -1,0 +1,19 @@
+# Implementation Plan: Expand and Harden MCP Server
+
+## Phase 1: Party & Payment MCP Tools
+- [ ] Task: Implement `update_party` MCP tool
+    - [ ] Write failing unit and integration tests for `update_party` (valid update, missing party, invalid fields)
+    - [ ] Define `UpdatePartyArgs` in `cmd/mcp-server/types.go` and register/implement `update_party` in `cmd/mcp-server/mcp_server.go`
+- [ ] Task: Implement `create_payment` MCP tool
+    - [ ] Write failing unit and integration tests for `create_payment` (Sales/Purchase invoice payment, overpayment rejection, missing invoice/account)
+    - [ ] Define `CreatePaymentArgs` in `cmd/mcp-server/types.go` and implement transactional `create_payment` with balanced ledger entries
+- [ ] Task: Conductor - User Manual Verification 'Phase 1: Party & Payment MCP Tools' (Protocol in workflow.md)
+
+## Phase 2: Accounting Validation & Hardening
+- [ ] Task: Enforce double-entry and foreign-key invariants across MCP writes
+    - [ ] Write failing tests for unbalanced journal entries, invalid account types, and foreign-key violations
+    - [ ] Harden validation helpers in `cmd/mcp-server/` and `pkg/database/` with actionable error messages
+- [ ] Task: Audit structured logging and verify >80% test coverage
+    - [ ] Write tests verifying no PII or financial figures are emitted in error/log paths
+    - [ ] Run `go test -cover ./...` and verify >80% coverage on modified packages
+- [ ] Task: Conductor - User Manual Verification 'Phase 2: Accounting Validation & Hardening' (Protocol in workflow.md)
