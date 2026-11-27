@@ -234,11 +234,13 @@ func (m *MCPServer) getInvoiceDetails(ctx context.Context, req *mcp.CallToolRequ
 	
 	// Check both Sales and Purchase invoices
 	var invoice map[string]interface{}
-	err := db.Table("SalesInvoice").Where("name = ?", args.Name).First(&invoice).Error
-	if err != nil {
+	itemTable := "SalesInvoiceItem"
+	res := db.Table("SalesInvoice").Where("name = ?", args.Name).Limit(1).Find(&invoice)
+	if res.Error != nil || len(invoice) == 0 {
 		// Try Purchase
-		err = db.Table("PurchaseInvoice").Where("name = ?", args.Name).First(&invoice).Error
-		if err != nil {
+		itemTable = "PurchaseInvoiceItem"
+		res = db.Table("PurchaseInvoice").Where("name = ?", args.Name).Limit(1).Find(&invoice)
+		if res.Error != nil || len(invoice) == 0 {
 			return &mcp.CallToolResult{
 				Content: []mcp.Content{&mcp.TextContent{Text: fmt.Sprintf("Invoice %s not found", args.Name)}},
 				IsError: true,
@@ -246,12 +248,6 @@ func (m *MCPServer) getInvoiceDetails(ctx context.Context, req *mcp.CallToolRequ
 		}
 	}
 
-	// Fetch items
-	itemTable := "SalesInvoiceItem"
-	if _, ok := invoice["customer"]; !ok { // Simple check to see if it's purchase
-		itemTable = "PurchaseInvoiceItem"
-	}
-	
 	var items []map[string]interface{}
 	db.Table(itemTable).Where("parent = ?", args.Name).Find(&items)
 	invoice["items"] = items
@@ -305,14 +301,14 @@ func (m *MCPServer) getPnL(ctx context.Context, req *mcp.CallToolRequest, args G
 
 	// Total Income (Credit - Debit for Income accounts)
 	db.Table("AccountingLedgerEntry as ale").
-		Select("SUM(ale.credit) - SUM(ale.debit)").
+		Select("COALESCE(SUM(ale.credit) - SUM(ale.debit), 0)").
 		Joins("JOIN Account as a ON a.name = ale.account").
 		Where("a.rootType = ? AND ale.date BETWEEN ? AND ?", "Income", args.StartDate, args.EndDate).
 		Scan(&income)
 
 	// Total Expense (Debit - Credit for Expense accounts)
 	db.Table("AccountingLedgerEntry as ale").
-		Select("SUM(ale.debit) - SUM(ale.credit)").
+		Select("COALESCE(SUM(ale.debit) - SUM(ale.credit), 0)").
 		Joins("JOIN Account as a ON a.name = ale.account").
 		Where("a.rootType = ? AND ale.date BETWEEN ? AND ?", "Expense", args.StartDate, args.EndDate).
 		Scan(&expense)
@@ -419,6 +415,8 @@ func (m *MCPServer) createAccount(ctx context.Context, req *mcp.CallToolRequest,
 		"accountType":   args.AccountType,
 		"parentAccount": args.ParentAccount,
 		"isGroup":       args.IsGroup,
+		"lft":           0,
+		"rgt":           0,
 		"created":       now,
 		"modified":      now,
 		"createdBy":     "mcp-server",
@@ -470,19 +468,18 @@ func (m *MCPServer) updateAccount(ctx context.Context, req *mcp.CallToolRequest,
 
 func (m *MCPServer) validateParentAccount(parentName string) error {
 	db := m.dbManager.GetDB()
-	var parent map[string]interface{}
-	err := db.Table("Account").Where("name = ?", parentName).First(&parent).Error
-	if err != nil {
+	var parent struct {
+		IsGroup int `gorm:"column:isGroup"`
+	}
+	res := db.Table("Account").Where("name = ?", parentName).Select("isGroup").Scan(&parent)
+	if res.Error != nil {
+		return res.Error
+	}
+	if res.RowsAffected == 0 {
 		return fmt.Errorf("parent account %s not found", parentName)
 	}
-	
-	isGroup, _ := parent["isGroup"].(int64)
-	if isGroup == 0 {
-		// Try boolean check if driver returns it differently
-		isGroupBool, _ := parent["isGroup"].(bool)
-		if !isGroupBool {
-			return fmt.Errorf("account %s is not a Group account and cannot be a parent", parentName)
-		}
+	if parent.IsGroup == 0 {
+		return fmt.Errorf("account %s is not a Group account and cannot be a parent", parentName)
 	}
 	return nil
 }

@@ -288,3 +288,151 @@ func TestAccountingValidation_Red(t *testing.T) {
 		t.Fatalf("expected error for missing party in createInvoice")
 	}
 }
+
+func TestMCPTools_EndToEndAndCoverage(t *testing.T) {
+	srv, dbManager := setupTestMCPServer(t)
+	db := dbManager.GetDB()
+	now := time.Now().Format("2006-01-02 15:04:05")
+	ctx := context.Background()
+
+	// Seed root group accounts
+	for _, acc := range []map[string]interface{}{
+		{"name": "Assets", "rootType": "Asset", "accountType": "", "isGroup": 1, "lft": 1, "rgt": 10, "created": now, "modified": now, "createdBy": "test", "modifiedBy": "test"},
+		{"name": "Income", "rootType": "Income", "accountType": "", "isGroup": 1, "lft": 11, "rgt": 20, "created": now, "modified": now, "createdBy": "test", "modifiedBy": "test"},
+		{"name": "Expenses", "rootType": "Expense", "accountType": "", "isGroup": 1, "lft": 21, "rgt": 30, "created": now, "modified": now, "createdBy": "test", "modifiedBy": "test"},
+	} {
+		db.Table("Account").Create(acc)
+	}
+
+	// 1. createAccount & updateAccount & listAccounts
+	for _, a := range []CreateAccountArgs{
+		{Name: "Bank", RootType: "Asset", AccountType: "Bank", ParentAccount: "Assets"},
+		{Name: "Debtors", RootType: "Asset", AccountType: "Receivable", ParentAccount: "Assets"},
+		{Name: "Sales", RootType: "Income", AccountType: "Income Account", ParentAccount: "Income"},
+		{Name: "COGS", RootType: "Expense", AccountType: "Expense Account", ParentAccount: "Expenses"},
+	} {
+		res, _, err := srv.createAccount(ctx, nil, a)
+		if err != nil || res.IsError {
+			t.Fatalf("createAccount %s failed: err=%v res=%+v", a.Name, err, res)
+		}
+	}
+	resUpdAcc, _, err := srv.updateAccount(ctx, nil, UpdateAccountArgs{
+		Name:    "Bank",
+		Updates: map[string]interface{}{"accountType": "Cash"},
+	})
+	if err != nil || resUpdAcc.IsError {
+		t.Fatalf("updateAccount failed: err=%v res=%+v", err, resUpdAcc)
+	}
+	_, accList, err := srv.listAccounts(ctx, nil, ListAccountsArgs{RootType: "Asset"})
+	if err != nil || len(accList.Accounts) < 3 {
+		t.Fatalf("listAccounts unexpected: err=%v count=%d", err, len(accList.Accounts))
+	}
+
+	// 2. createParty & listParties
+	resParty, outParty, err := srv.createParty(ctx, nil, CreatePartyArgs{
+		Name: "Beta LLC", Role: "Customer", Email: "beta@example.com", Phone: "555-0100",
+	})
+	if err != nil || resParty.IsError || !outParty.Success {
+		t.Fatalf("createParty failed: err=%v res=%+v", err, resParty)
+	}
+	_, parties, err := srv.listParties(ctx, nil, ListPartiesArgs{Type: "Customer", Limit: 10})
+	if err != nil || parties.Count != 1 {
+		t.Fatalf("listParties unexpected: err=%v count=%d", err, parties.Count)
+	}
+
+	// 3. createItem
+	resItem, outItem, err := srv.createItem(ctx, nil, CreateItemArgs{
+		Name: "Consulting", ItemType: "Service", Rate: 150, IncomeAccount: "Sales", ExpenseAccount: "COGS",
+	})
+	if err != nil || resItem.IsError || !outItem.Success {
+		t.Fatalf("createItem failed: err=%v res=%+v", err, resItem)
+	}
+
+	// 4. createInvoice, listInvoices, getInvoiceDetails
+	resInv, outInv, err := srv.createInvoice(ctx, nil, CreateInvoiceArgs{
+		Type: "Sales", Party: "Beta LLC", Date: "2026-11-27", Account: "Debtors",
+		Items: []InvoiceItemInput{{Item: "Consulting", Quantity: 2}},
+	})
+	if err != nil || resInv.IsError || !outInv.Success {
+		t.Fatalf("createInvoice failed: err=%v res=%+v", err, resInv)
+	}
+	_, invList, err := srv.listInvoices(ctx, nil, ListInvoicesArgs{Type: "Sales", Limit: 10})
+	if err != nil || invList.Count != 1 {
+		t.Fatalf("listInvoices unexpected: err=%v count=%d", err, invList.Count)
+	}
+	_, invDet, err := srv.getInvoiceDetails(ctx, nil, GetInvoiceDetailsArgs{Name: outInv.Name})
+	if err != nil || invDet.Invoice["name"] != outInv.Name {
+		t.Fatalf("getInvoiceDetails failed: err=%v inv=%+v", err, invDet.Invoice)
+	}
+
+	// 5. createJournalEntry (balanced)
+	resJV, _, err := srv.createJournalEntry(ctx, nil, CreateJournalEntryArgs{
+		EntryType: "Journal Entry",
+		Date:      "2026-11-27",
+		Accounts: []JournalAccountInput{
+			{Account: "Bank", Debit: 300},
+			{Account: "Sales", Credit: 300},
+		},
+		Remark: "Direct deposit",
+	})
+	if err != nil || resJV.IsError {
+		t.Fatalf("createJournalEntry failed: err=%v res=%+v", err, resJV)
+	}
+
+	// 6. Pay the invoice so AccountingLedgerEntry rows exist, then check reporting tools
+	resPay, _, err := srv.createPayment(ctx, nil, CreatePaymentArgs{
+		InvoiceID: outInv.Name,
+		Amount:    100.0,
+		Date:      "2026-11-27",
+		Account:   "Bank",
+	})
+	if err != nil || resPay.IsError {
+		t.Fatalf("createPayment in e2e failed: err=%v res=%+v", err, resPay)
+	}
+	if _, bal, err := srv.getAccountBalances(ctx, nil, GetAccountBalancesArgs{AccountType: "Cash"}); err != nil || len(bal.Balances) == 0 {
+		t.Fatalf("getAccountBalances failed: err=%v bal=%+v", err, bal)
+	}
+	if _, pnl, err := srv.getPnL(ctx, nil, GetPnLArgs{StartDate: "2026-01-01", EndDate: "2026-12-31"}); err != nil {
+		t.Fatalf("getPnL failed: err=%v", err)
+	} else if pnl.NetProfit != pnl.TotalIncome-pnl.TotalExpense {
+		t.Fatalf("unexpected PnL net profit: %+v", pnl)
+	}
+	if _, bs, err := srv.getBalanceSheet(ctx, nil, GetBalanceSheetArgs{AsOfDate: "2026-12-31"}); err != nil || bs.Items == nil {
+		t.Fatalf("getBalanceSheet failed: err=%v", err)
+	}
+
+	// 7. Error-path coverage for read/update tools
+	if res, _, _ := srv.getInvoiceDetails(ctx, nil, GetInvoiceDetailsArgs{Name: "NOPE"}); !res.IsError {
+		t.Fatalf("expected error for missing invoice details")
+	}
+	if res, _, _ := srv.createAccount(ctx, nil, CreateAccountArgs{Name: "BadAcc", RootType: "Asset", ParentAccount: "MissingParent"}); !res.IsError {
+		t.Fatalf("expected error for missing parent account")
+	}
+	if res, _, _ := srv.updateAccount(ctx, nil, UpdateAccountArgs{Name: "Bank", Updates: map[string]interface{}{"parent_account": "MissingParent"}}); !res.IsError {
+		t.Fatalf("expected error for invalid parent_account in updateAccount")
+	}
+	if _, allParties, err := srv.listParties(ctx, nil, ListPartiesArgs{}); err != nil || allParties.Count == 0 {
+		t.Fatalf("listParties all failed: err=%v count=%d", err, allParties.Count)
+	}
+
+	// 8. Purchase invoice + payment flow
+	if _, _, err := srv.createAccount(ctx, nil, CreateAccountArgs{Name: "Creditors", RootType: "Liability", AccountType: "Payable"}); err != nil {
+		t.Fatalf("createAccount Creditors failed: %v", err)
+	}
+	resPI, outPI, err := srv.createInvoice(ctx, nil, CreateInvoiceArgs{
+		Type: "Purchase", Party: "Beta LLC", Date: "2026-11-27", Account: "Creditors",
+		Items: []InvoiceItemInput{{Item: "Consulting", Quantity: 1, Rate: 50}},
+	})
+	if err != nil || resPI.IsError || !outPI.Success {
+		t.Fatalf("createInvoice Purchase failed: err=%v res=%+v", err, resPI)
+	}
+	if _, piList, err := srv.listInvoices(ctx, nil, ListInvoicesArgs{Type: "Purchase", Limit: 5}); err != nil || piList.Count != 1 {
+		t.Fatalf("listInvoices Purchase failed: err=%v count=%d", err, piList.Count)
+	}
+	if _, piDet, err := srv.getInvoiceDetails(ctx, nil, GetInvoiceDetailsArgs{Name: outPI.Name}); err != nil || piDet.Invoice["name"] != outPI.Name {
+		t.Fatalf("getInvoiceDetails Purchase failed: err=%v", err)
+	}
+	if resPayPI, _, err := srv.createPayment(ctx, nil, CreatePaymentArgs{InvoiceID: outPI.Name, Amount: 50, Date: "2026-11-27", Account: "Bank"}); err != nil || resPayPI.IsError {
+		t.Fatalf("createPayment Purchase failed: err=%v res=%+v", err, resPayPI)
+	}
+}
