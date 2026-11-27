@@ -4,5 +4,5 @@ This file tracks all major tracks for the project. Each track has its own detail
 
 ---
 
-- [~] **Track: Expand and harden MCP server with create_payment, update_party, and accounting validation**
+- [x] **Track: Expand and harden MCP server with create_payment, update_party, and accounting validation**
   *Link: [./tracks/mcp_hardening_20261127/](./tracks/mcp_hardening_20261127/)*

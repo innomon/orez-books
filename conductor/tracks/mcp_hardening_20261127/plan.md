@@ -9,11 +9,11 @@
     - [x] Define `CreatePaymentArgs` in `cmd/mcp-server/types.go` and implement transactional `create_payment` with balanced ledger entries
 - [x] Task: Conductor - User Manual Verification 'Phase 1: Party & Payment MCP Tools' (Protocol in workflow.md)
 
-## Phase 2: Accounting Validation & Hardening
+## Phase 2: Accounting Validation & Hardening [checkpoint: 2e715e4]
 - [x] Task: Enforce double-entry and foreign-key invariants across MCP writes (49da5b8)
     - [x] Write failing tests for unbalanced journal entries, invalid account types, and foreign-key violations
     - [x] Harden validation helpers in `cmd/mcp-server/` and `pkg/database/` with actionable error messages
 - [x] Task: Audit structured logging and verify >80% test coverage (e9b52f6)
     - [x] Write tests verifying no PII or financial figures are emitted in error/log paths
     - [x] Run `go test -cover ./...` and verify >80% coverage on modified packages
-- [ ] Task: Conductor - User Manual Verification 'Phase 2: Accounting Validation & Hardening' (Protocol in workflow.md)
+- [x] Task: Conductor - User Manual Verification 'Phase 2: Accounting Validation & Hardening' (Protocol in workflow.md)
