@@ -617,8 +617,42 @@ func (m *MCPServer) createItem(ctx context.Context, req *mcp.CallToolRequest, ar
 	}, CreateItemResult{Success: true, Name: args.Name}, nil
 }
 
+// validateLeafAccount verifies that an account exists and is not a group account.
+func validateLeafAccount(tx *gorm.DB, accountName string) error {
+	if accountName == "" {
+		return fmt.Errorf("account name is required")
+	}
+	var accInfo struct {
+		IsGroup int `gorm:"column:isGroup"`
+	}
+	res := tx.Table("Account").Where("name = ?", accountName).Select("isGroup").Scan(&accInfo)
+	if res.Error != nil {
+		return res.Error
+	}
+	if res.RowsAffected == 0 {
+		return fmt.Errorf("account %q not found", accountName)
+	}
+	if accInfo.IsGroup != 0 {
+		return fmt.Errorf("account %q is a group account; specify a leaf account", accountName)
+	}
+	return nil
+}
+
 // createInvoice handles the create_invoice tool call.
 func (m *MCPServer) createInvoice(ctx context.Context, req *mcp.CallToolRequest, args CreateInvoiceArgs) (*mcp.CallToolResult, CreateInvoiceResult, error) {
+	if args.Type != "Sales" && args.Type != "Purchase" {
+		return &mcp.CallToolResult{
+			Content: []mcp.Content{&mcp.TextContent{Text: fmt.Sprintf("Invalid invoice type %q: must be Sales or Purchase", args.Type)}},
+			IsError: true,
+		}, CreateInvoiceResult{Success: false}, nil
+	}
+	if args.Party == "" || args.Date == "" || args.Account == "" || len(args.Items) == 0 {
+		return &mcp.CallToolResult{
+			Content: []mcp.Content{&mcp.TextContent{Text: "party, date, account, and at least one item are required"}},
+			IsError: true,
+		}, CreateInvoiceResult{Success: false}, nil
+	}
+
 	db := m.dbManager.GetDB()
 	now := time.Now().Format("2006-01-02 15:04:05")
 
@@ -634,8 +668,30 @@ func (m *MCPServer) createInvoice(ctx context.Context, req *mcp.CallToolRequest,
 
 	// Start Transaction
 	err := db.Transaction(func(tx *gorm.DB) error {
+		var partyCount int64
+		if err := tx.Table("Party").Where("name = ?", args.Party).Count(&partyCount).Error; err != nil {
+			return err
+		}
+		if partyCount == 0 {
+			return fmt.Errorf("party %q not found", args.Party)
+		}
+		if err := validateLeafAccount(tx, args.Account); err != nil {
+			return err
+		}
+
 		// Process items and calculate totals
-		for _, itemInput := range args.Items {
+		for idx, itemInput := range args.Items {
+			if itemInput.Quantity <= 0 {
+				return fmt.Errorf("item %q quantity must be positive, got %.2f", itemInput.Item, itemInput.Quantity)
+			}
+			var itemCount int64
+			if err := tx.Table("Item").Where("name = ?", itemInput.Item).Count(&itemCount).Error; err != nil {
+				return err
+			}
+			if itemCount == 0 {
+				return fmt.Errorf("item %q not found", itemInput.Item)
+			}
+
 			rate := itemInput.Rate
 			if rate == 0 {
 				// Fetch standard rate from Item table
@@ -651,22 +707,24 @@ func (m *MCPServer) createInvoice(ctx context.Context, req *mcp.CallToolRequest,
 				}
 				tx.Table("Item").Where("name = ?", itemInput.Item).Select(accountField).Scan(&incomeAccount)
 			}
+			if err := validateLeafAccount(tx, incomeAccount); err != nil {
+				return fmt.Errorf("item %q %w", itemInput.Item, err)
+			}
 
 			amount := itemInput.Quantity * rate
 			netTotal += amount
 
 			itemRow := map[string]interface{}{
-				"name":        m.generateName("Item"),
-				"parent":      invoiceName,
-				"parenttype":  tableName,
-				"parentfield": "items",
-				"item":        itemInput.Item,
-				"quantity":    itemInput.Quantity,
-				"rate":        rate,
-				"amount":      amount,
-				"account":     incomeAccount,
-				"created":     now,
-				"modified":    now,
+				"name":             m.generateName("Item"),
+				"idx":              idx,
+				"parent":           invoiceName,
+				"parentSchemaName": tableName,
+				"parentFieldname":  "items",
+				"item":             itemInput.Item,
+				"quantity":         itemInput.Quantity,
+				"rate":             rate,
+				"amount":           amount,
+				"account":          incomeAccount,
 			}
 
 			if err := tx.Table(itemTableName).Create(&itemRow).Error; err != nil {
@@ -891,37 +949,61 @@ func (m *MCPServer) createPayment(ctx context.Context, req *mcp.CallToolRequest,
 
 // createJournalEntry handles the create_journal_entry tool call.
 func (m *MCPServer) createJournalEntry(ctx context.Context, req *mcp.CallToolRequest, args CreateJournalEntryArgs) (*mcp.CallToolResult, map[string]interface{}, error) {
-	db := m.dbManager.GetDB()
-	now := time.Now().Format("2006-01-02 15:04:05")
+	if len(args.Accounts) < 2 {
+		return &mcp.CallToolResult{
+			Content: []mcp.Content{&mcp.TextContent{Text: "Journal Entry requires at least 2 account lines"}},
+			IsError: true,
+		}, nil, nil
+	}
 
 	var totalDebit, totalCredit float64
 	for _, acc := range args.Accounts {
+		if acc.Debit < 0 || acc.Credit < 0 {
+			return &mcp.CallToolResult{
+				Content: []mcp.Content{&mcp.TextContent{Text: fmt.Sprintf("Journal Entry amounts must be non-negative for account %q", acc.Account)}},
+				IsError: true,
+			}, nil, nil
+		}
+		if acc.Debit == 0 && acc.Credit == 0 {
+			return &mcp.CallToolResult{
+				Content: []mcp.Content{&mcp.TextContent{Text: fmt.Sprintf("Journal Entry line for account %q must have a non-zero debit or credit", acc.Account)}},
+				IsError: true,
+			}, nil, nil
+		}
 		totalDebit += acc.Debit
 		totalCredit += acc.Credit
 	}
 
-	if totalDebit != totalCredit {
+	diff := totalDebit - totalCredit
+	if diff < 0 {
+		diff = -diff
+	}
+	if diff > 1e-6 || totalDebit <= 0 {
 		return &mcp.CallToolResult{
 			Content: []mcp.Content{&mcp.TextContent{Text: fmt.Sprintf("Journal Entry is not balanced. Total Debit: %.2f, Total Credit: %.2f", totalDebit, totalCredit)}},
 			IsError: true,
 		}, nil, nil
 	}
 
+	db := m.dbManager.GetDB()
+	now := time.Now().Format("2006-01-02 15:04:05")
 	jvName := m.generateName("JV")
 
 	err := db.Transaction(func(tx *gorm.DB) error {
 		// Create Child Entries
-		for _, acc := range args.Accounts {
+		for idx, acc := range args.Accounts {
+			if err := validateLeafAccount(tx, acc.Account); err != nil {
+				return err
+			}
 			itemRow := map[string]interface{}{
-				"name":        m.generateName("JV-Item"),
-				"parent":      jvName,
-				"parenttype":  "JournalEntry",
-				"parentfield": "accounts",
-				"account":     acc.Account,
-				"debit":       acc.Debit,
-				"credit":      acc.Credit,
-				"created":     now,
-				"modified":    now,
+				"name":             m.generateName("JV-Item"),
+				"idx":              idx,
+				"parent":           jvName,
+				"parentSchemaName": "JournalEntry",
+				"parentFieldname":  "accounts",
+				"account":          acc.Account,
+				"debit":            acc.Debit,
+				"credit":           acc.Credit,
 			}
 			if err := tx.Table("JournalEntryAccount").Create(&itemRow).Error; err != nil {
 				return err

@@ -42,6 +42,10 @@ func (m *Manager) Connect(dbPath string) error {
 		return fmt.Errorf("failed to connect to database: %w", err)
 	}
 
+	if err := db.Exec("PRAGMA foreign_keys = ON").Error; err != nil {
+		return fmt.Errorf("failed to enable foreign keys: %w", err)
+	}
+
 	m.db = db
 	m.dbPath = dbPath
 	return nil

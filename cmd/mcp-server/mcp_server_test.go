@@ -200,3 +200,91 @@ func TestCreatePayment_Red(t *testing.T) {
 		t.Fatalf("expected missing invoice error, got IsError=%v out=%+v", res.IsError, out)
 	}
 }
+
+func TestAccountingValidation_Red(t *testing.T) {
+	srv, dbManager := setupTestMCPServer(t)
+	db := dbManager.GetDB()
+	now := time.Now().Format("2006-01-02 15:04:05")
+
+	// Verify PRAGMA foreign_keys is enabled
+	var fkEnabled int
+	if err := db.Raw("PRAGMA foreign_keys").Scan(&fkEnabled).Error; err != nil {
+		t.Fatalf("failed to query PRAGMA foreign_keys: %v", err)
+	}
+	if fkEnabled != 1 {
+		t.Fatalf("expected PRAGMA foreign_keys=1, got %d", fkEnabled)
+	}
+
+	// Seed valid accounts
+	db.Table("Account").Create(map[string]interface{}{
+		"name": "Cash", "rootType": "Asset", "accountType": "Cash", "isGroup": 0, "lft": 1, "rgt": 2, "created": now, "modified": now, "createdBy": "test", "modifiedBy": "test",
+	})
+	db.Table("Account").Create(map[string]interface{}{
+		"name": "AssetsGroup", "rootType": "Asset", "accountType": "", "isGroup": 1, "lft": 3, "rgt": 4, "created": now, "modified": now, "createdBy": "test", "modifiedBy": "test",
+	})
+
+	ctx := context.Background()
+
+	// 1. Journal Entry with negative amount rejected
+	res, _, err := srv.createJournalEntry(ctx, nil, CreateJournalEntryArgs{
+		EntryType: "Journal Entry",
+		Date:      "2026-11-27",
+		Accounts: []JournalAccountInput{
+			{Account: "Cash", Debit: -10, Credit: 0},
+			{Account: "Cash", Debit: 0, Credit: -10},
+		},
+	})
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	if !res.IsError {
+		t.Fatalf("expected error for negative journal entry amounts")
+	}
+
+	// 2. Journal Entry referencing non-existent account rejected
+	res, _, err = srv.createJournalEntry(ctx, nil, CreateJournalEntryArgs{
+		EntryType: "Journal Entry",
+		Date:      "2026-11-27",
+		Accounts: []JournalAccountInput{
+			{Account: "Cash", Debit: 50, Credit: 0},
+			{Account: "MissingAccount", Debit: 0, Credit: 50},
+		},
+	})
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	if !res.IsError {
+		t.Fatalf("expected error for missing account in journal entry")
+	}
+
+	// 3. Journal Entry referencing group account rejected
+	res, _, err = srv.createJournalEntry(ctx, nil, CreateJournalEntryArgs{
+		EntryType: "Journal Entry",
+		Date:      "2026-11-27",
+		Accounts: []JournalAccountInput{
+			{Account: "Cash", Debit: 50, Credit: 0},
+			{Account: "AssetsGroup", Debit: 0, Credit: 50},
+		},
+	})
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	if !res.IsError {
+		t.Fatalf("expected error for group account in journal entry")
+	}
+
+	// 4. CreateInvoice referencing missing party rejected
+	resInv, outInv, err := srv.createInvoice(ctx, nil, CreateInvoiceArgs{
+		Type:    "Sales",
+		Party:   "NonExistentParty",
+		Date:    "2026-11-27",
+		Account: "Cash",
+		Items:   []InvoiceItemInput{{Item: "Widget", Quantity: 1, Rate: 10}},
+	})
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	if !resInv.IsError || outInv.Success {
+		t.Fatalf("expected error for missing party in createInvoice")
+	}
+}
