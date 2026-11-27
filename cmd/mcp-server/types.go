@@ -199,6 +199,23 @@ type CreateJournalEntryArgs struct {
 	Remark    string                `json:"userRemark" jsonschema:"optional,Internal notes"`
 }
 
+// UpdatePartyArgs contains parameters for updating an existing party.
+type UpdatePartyArgs struct {
+	Name           string `json:"name" jsonschema:"required,Unique name/ID of the party to update"`
+	Role           string `json:"role" jsonschema:"optional,Role (Customer, Supplier, or Both)"`
+	Email          string `json:"email" jsonschema:"optional,Updated email address"`
+	Phone          string `json:"phone" jsonschema:"optional,Updated phone number"`
+	DefaultAccount string `json:"default_account" jsonschema:"optional,Updated default ledger account"`
+	TaxID          string `json:"tax_id" jsonschema:"optional,Updated tax ID"`
+}
+
+// UpdatePartyResult is the response returned after updating a party.
+type UpdatePartyResult struct {
+	Success bool   `json:"success"`
+	Name    string `json:"name"`
+}
+
+
 
 
 

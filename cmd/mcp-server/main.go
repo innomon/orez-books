@@ -25,7 +25,7 @@ func main() {
 	// Initialize database manager
 	dbManager := database.NewManager()
 	if err := dbManager.Connect(*dbPath); err != nil {
-		fmt.Fprintf(os.Stderr, "Error connecting to database: %v\n")
+		fmt.Fprintf(os.Stderr, "Error connecting to database: %v\n", err)
 		os.Exit(1)
 	}
 	defer dbManager.Close()
@@ -38,7 +38,7 @@ func main() {
 
 	// Run MCP server
 	if err := mcpServer.Run(ctx, *transport, *addr); err != nil {
-		fmt.Fprintf(os.Stderr, "Error running MCP server: %v\n")
+		fmt.Fprintf(os.Stderr, "Error running MCP server: %v\n", err)
 		os.Exit(1)
 	}
 }

@@ -90,6 +90,11 @@ func (m *MCPServer) registerTools() {
 	}, m.createParty)
 
 	mcp.AddTool(m.server, &mcp.Tool{
+		Name:        "update_party",
+		Description: "Update an existing Customer or Supplier's details",
+	}, m.updateParty)
+
+	mcp.AddTool(m.server, &mcp.Tool{
 		Name:        "create_item",
 		Description: "Create a new product or service item",
 	}, m.createItem)
@@ -504,6 +509,71 @@ func (m *MCPServer) createParty(ctx context.Context, req *mcp.CallToolRequest, a
 	return &mcp.CallToolResult{
 		Content: []mcp.Content{&mcp.TextContent{Text: fmt.Sprintf("Party %s created successfully", args.Name)}},
 	}, CreatePartyResult{Success: true, Name: args.Name}, nil
+}
+
+// updateParty handles the update_party tool call.
+func (m *MCPServer) updateParty(ctx context.Context, req *mcp.CallToolRequest, args UpdatePartyArgs) (*mcp.CallToolResult, UpdatePartyResult, error) {
+	if args.Name == "" {
+		return &mcp.CallToolResult{
+			Content: []mcp.Content{&mcp.TextContent{Text: "Party name is required to update a party"}},
+			IsError: true,
+		}, UpdatePartyResult{Success: false}, nil
+	}
+
+	updates := make(map[string]interface{})
+	if args.Role != "" {
+		if args.Role != "Customer" && args.Role != "Supplier" && args.Role != "Both" {
+			return &mcp.CallToolResult{
+				Content: []mcp.Content{&mcp.TextContent{Text: fmt.Sprintf("Invalid role %q: must be Customer, Supplier, or Both", args.Role)}},
+				IsError: true,
+			}, UpdatePartyResult{Success: false}, nil
+		}
+		updates["role"] = args.Role
+	}
+	if args.Email != "" {
+		updates["email"] = args.Email
+	}
+	if args.Phone != "" {
+		updates["phone"] = args.Phone
+	}
+	if args.DefaultAccount != "" {
+		updates["defaultAccount"] = args.DefaultAccount
+	}
+	if args.TaxID != "" {
+		updates["taxId"] = args.TaxID
+	}
+
+	if len(updates) == 0 {
+		return &mcp.CallToolResult{
+			Content: []mcp.Content{&mcp.TextContent{Text: "No fields provided to update; specify at least one of role, email, phone, default_account, or tax_id"}},
+			IsError: true,
+		}, UpdatePartyResult{Success: false}, nil
+	}
+
+	updates["modified"] = time.Now().Format("2006-01-02 15:04:05")
+	updates["modifiedBy"] = "mcp-server"
+
+	db := m.dbManager.GetDB()
+	err := db.Transaction(func(tx *gorm.DB) error {
+		var count int64
+		if err := tx.Table("Party").Where("name = ?", args.Name).Count(&count).Error; err != nil {
+			return err
+		}
+		if count == 0 {
+			return fmt.Errorf("party %q not found", args.Name)
+		}
+		return tx.Table("Party").Where("name = ?", args.Name).Updates(updates).Error
+	})
+	if err != nil {
+		return &mcp.CallToolResult{
+			Content: []mcp.Content{&mcp.TextContent{Text: fmt.Sprintf("Error updating party: %v", err)}},
+			IsError: true,
+		}, UpdatePartyResult{Success: false}, nil
+	}
+
+	return &mcp.CallToolResult{
+		Content: []mcp.Content{&mcp.TextContent{Text: fmt.Sprintf("Party %s updated successfully", args.Name)}},
+	}, UpdatePartyResult{Success: true, Name: args.Name}, nil
 }
 
 // createItem handles the create_item tool call.
