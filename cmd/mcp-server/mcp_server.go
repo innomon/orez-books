@@ -231,7 +231,7 @@ func (m *MCPServer) listInvoices(ctx context.Context, req *mcp.CallToolRequest, 
 // getInvoiceDetails handles the get_invoice_details tool call.
 func (m *MCPServer) getInvoiceDetails(ctx context.Context, req *mcp.CallToolRequest, args GetInvoiceDetailsArgs) (*mcp.CallToolResult, GetInvoiceDetailsResult, error) {
 	db := m.dbManager.GetDB()
-	
+
 	// Check both Sales and Purchase invoices
 	var invoice map[string]interface{}
 	itemTable := "SalesInvoiceItem"
@@ -321,12 +321,12 @@ func (m *MCPServer) getPnL(ctx context.Context, req *mcp.CallToolRequest, args G
 	text += fmt.Sprintf("- Net Profit: %.2f\n", netProfit)
 
 	return &mcp.CallToolResult{
-		Content: []mcp.Content{&mcp.TextContent{Text: text}},
-	}, PnLResult{
-		TotalIncome:  income,
-		TotalExpense: expense,
-		NetProfit:    netProfit,
-	}, nil
+			Content: []mcp.Content{&mcp.TextContent{Text: text}},
+		}, PnLResult{
+			TotalIncome:  income,
+			TotalExpense: expense,
+			NetProfit:    netProfit,
+		}, nil
 }
 
 // getBalanceSheet handles the get_balance_sheet tool call.
@@ -859,14 +859,14 @@ func (m *MCPServer) createPayment(ctx context.Context, req *mcp.CallToolRequest,
 
 		// Create PaymentFor child record
 		paymentForRow := map[string]interface{}{
-			"name":            m.generateName("PF"),
-			"idx":             0,
-			"parent":          paymentName,
+			"name":             m.generateName("PF"),
+			"idx":              0,
+			"parent":           paymentName,
 			"parentSchemaName": "Payment",
-			"parentFieldname": "references",
-			"referenceType":   invTable,
-			"referenceName":   args.InvoiceID,
-			"amount":          args.Amount,
+			"parentFieldname":  "references",
+			"referenceType":    invTable,
+			"referenceName":    args.InvoiceID,
+			"amount":           args.Amount,
 		}
 		if err := tx.Table("PaymentFor").Create(&paymentForRow).Error; err != nil {
 			return err

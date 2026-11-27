@@ -32,11 +32,11 @@ func (m *Manager) Connect(dbPath string) error {
 	// But gorm.io/driver/sqlite by default uses github.com/mattn/go-sqlite3 (Cgo)
 	// To use modernc.org/sqlite (Cgo-free), we need to use a different driver or configure GORM.
 	// For now, let's stick to the principle of Cgo-free if possible.
-	
+
 	// Actually, gorm.io/driver/sqlite can be used with other drivers by providing the opener.
 	// However, many users use a dedicated modernc driver for GORM.
 	// Let's use the standard "sqlite" driver for now for simplicity, but we can switch if needed.
-	
+
 	db, err := gorm.Open(sqlite.Open(dbPath), &gorm.Config{})
 	if err != nil {
 		return fmt.Errorf("failed to connect to database: %w", err)

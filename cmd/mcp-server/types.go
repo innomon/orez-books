@@ -29,12 +29,12 @@ type ListInvoicesArgs struct {
 
 // InvoiceItem represents a single invoice in the result list.
 type InvoiceItem struct {
-	Name            string  `json:"name"`
-	Party           string  `json:"party"`
-	Date            string  `json:"date"`
-	Total           float64 `json:"total"`
-	Outstanding     float64 `json:"outstanding_amount"`
-	Status          string  `json:"status"`
+	Name        string  `json:"name"`
+	Party       string  `json:"party"`
+	Date        string  `json:"date"`
+	Total       float64 `json:"total"`
+	Outstanding float64 `json:"outstanding_amount"`
+	Status      string  `json:"status"`
 }
 
 // ListInvoicesResult is the response returned when listing invoices.
@@ -77,9 +77,9 @@ type GetPnLArgs struct {
 
 // PnLResult is the response returned with Profit and Loss data.
 type PnLResult struct {
-	TotalIncome   float64 `json:"total_income"`
-	TotalExpense  float64 `json:"total_expense"`
-	NetProfit     float64 `json:"net_profit"`
+	TotalIncome  float64 `json:"total_income"`
+	TotalExpense float64 `json:"total_expense"`
+	NetProfit    float64 `json:"net_profit"`
 }
 
 // CreatePartyArgs contains parameters for creating a new party.
@@ -228,10 +228,3 @@ type CreatePaymentResult struct {
 	Success bool   `json:"success"`
 	Name    string `json:"name"`
 }
-
-
-
-
-
-
-

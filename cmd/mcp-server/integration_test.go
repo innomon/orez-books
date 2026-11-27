@@ -22,7 +22,7 @@ func TestMCP_Integration(t *testing.T) {
 	if err := dbManager.MigrateFromSchemas("-"); err != nil {
 		t.Fatalf("Failed to migrate schemas: %v", err)
 	}
-	
+
 	// Add a test account
 	now := time.Now().Format("2006-01-02 15:04:05")
 	dbManager.GetDB().Table("Account").Create(map[string]interface{}{
@@ -110,7 +110,7 @@ func TestMCP_Integration(t *testing.T) {
 			"root_type": "Asset",
 		},
 	})
-	
+
 	if !scanner.Scan() {
 		t.Fatalf("Failed to read call tool response")
 	}
