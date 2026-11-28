@@ -8,7 +8,9 @@ import (
 	"os/signal"
 	"syscall"
 
+	"orez-books/pkg/config"
 	"orez-books/pkg/database"
+	"orez-books/pkg/replication"
 )
 
 func main() {
@@ -35,6 +37,21 @@ func main() {
 
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
+
+	if cfg, cfgErr := config.NewConfig("OrezBooks"); cfgErr == nil {
+		if rc := cfg.GetReplicationConfig(); rc.Enabled {
+			replSvc := replication.NewService(dbManager, replication.Options{
+				Config:        rc,
+				PreSyncBackup: true,
+			})
+			if err := replSvc.Start(ctx); err != nil {
+				fmt.Fprintf(os.Stderr, "Warning: failed to start replication service: %v\n", err)
+			} else {
+				mcpServer.SetReplicationService(replSvc)
+				defer replSvc.Stop()
+			}
+		}
+	}
 
 	// Run MCP server
 	if err := mcpServer.Run(ctx, *transport, *addr); err != nil {

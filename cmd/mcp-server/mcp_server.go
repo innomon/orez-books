@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"orez-books/pkg/database"
+	"orez-books/pkg/replication"
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 	"gorm.io/gorm"
@@ -17,6 +18,18 @@ import (
 type MCPServer struct {
 	dbManager *database.Manager
 	server    *mcp.Server
+	replSvc   *replication.Service
+}
+
+// SetReplicationService attaches a replication Service to trigger CDC sync after writes.
+func (m *MCPServer) SetReplicationService(svc *replication.Service) {
+	m.replSvc = svc
+}
+
+func (m *MCPServer) triggerReplicationSync(ctx context.Context) {
+	if m.replSvc != nil {
+		_, _ = m.replSvc.SyncNow(ctx)
+	}
 }
 
 // NewMCPServer creates a new MCPServer that interacts with the given database manager.
@@ -508,6 +521,7 @@ func (m *MCPServer) createParty(ctx context.Context, req *mcp.CallToolRequest, a
 		}, CreatePartyResult{Success: false}, nil
 	}
 
+	m.triggerReplicationSync(ctx)
 	return &mcp.CallToolResult{
 		Content: []mcp.Content{&mcp.TextContent{Text: fmt.Sprintf("Party %s created successfully", args.Name)}},
 	}, CreatePartyResult{Success: true, Name: args.Name}, nil
@@ -573,6 +587,7 @@ func (m *MCPServer) updateParty(ctx context.Context, req *mcp.CallToolRequest, a
 		}, UpdatePartyResult{Success: false}, nil
 	}
 
+	m.triggerReplicationSync(ctx)
 	return &mcp.CallToolResult{
 		Content: []mcp.Content{&mcp.TextContent{Text: fmt.Sprintf("Party %s updated successfully", args.Name)}},
 	}, UpdatePartyResult{Success: true, Name: args.Name}, nil
@@ -761,6 +776,7 @@ func (m *MCPServer) createInvoice(ctx context.Context, req *mcp.CallToolRequest,
 		}, CreateInvoiceResult{Success: false}, nil
 	}
 
+	m.triggerReplicationSync(ctx)
 	return &mcp.CallToolResult{
 		Content: []mcp.Content{&mcp.TextContent{Text: fmt.Sprintf("%s %s created successfully", args.Type, invoiceName)}},
 	}, CreateInvoiceResult{Success: true, Name: invoiceName}, nil
@@ -939,6 +955,7 @@ func (m *MCPServer) createPayment(ctx context.Context, req *mcp.CallToolRequest,
 		}, CreatePaymentResult{Success: false}, nil
 	}
 
+	m.triggerReplicationSync(ctx)
 	return &mcp.CallToolResult{
 		Content: []mcp.Content{&mcp.TextContent{Text: fmt.Sprintf("Payment %s created successfully for %s", paymentName, args.InvoiceID)}},
 	}, CreatePaymentResult{Success: true, Name: paymentName}, nil

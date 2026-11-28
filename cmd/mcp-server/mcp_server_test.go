@@ -6,7 +6,9 @@ import (
 	"testing"
 	"time"
 
+	"orez-books/pkg/config"
 	"orez-books/pkg/database"
+	"orez-books/pkg/replication"
 )
 
 func setupTestMCPServer(t *testing.T) (*MCPServer, *database.Manager) {
@@ -434,5 +436,68 @@ func TestMCPTools_EndToEndAndCoverage(t *testing.T) {
 	}
 	if resPayPI, _, err := srv.createPayment(ctx, nil, CreatePaymentArgs{InvoiceID: outPI.Name, Amount: 50, Date: "2026-11-27", Account: "Bank"}); err != nil || resPayPI.IsError {
 		t.Fatalf("createPayment Purchase failed: err=%v res=%+v", err, resPayPI)
+	}
+}
+
+func TestMCP_ReplicationSync_Red(t *testing.T) {
+	ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
+	defer cancel()
+
+	srvA, mgrA := setupTestMCPServer(t)
+	_, mgrB := setupTestMCPServer(t)
+
+	svcA := replication.NewService(mgrA, replication.Options{
+		Config: config.ReplicationConfig{
+			Enabled:       true,
+			NodeID:        "mcp-node-a",
+			SwarmTopic:    "orez-books-mcp-repl-test",
+			CrossLANMode:  "none",
+			CDCIntervalMs: 40,
+		},
+	})
+	if err := svcA.Start(ctx); err != nil {
+		t.Fatalf("svcA.Start failed: %v", err)
+	}
+	defer svcA.Stop()
+
+	svcB := replication.NewService(mgrB, replication.Options{
+		Config: config.ReplicationConfig{
+			Enabled:       true,
+			NodeID:        "mcp-node-b",
+			SwarmTopic:    "orez-books-mcp-repl-test",
+			CrossLANMode:  "none",
+			CDCIntervalMs: 40,
+		},
+	})
+	if err := svcB.Start(ctx); err != nil {
+		t.Fatalf("svcB.Start failed: %v", err)
+	}
+	defer svcB.Stop()
+
+	if err := svcB.ConnectEndpoint(svcA.LocalEndpoint()); err != nil {
+		t.Fatalf("ConnectEndpoint failed: %v", err)
+	}
+
+	srvA.SetReplicationService(svcA)
+
+	res, out, err := srvA.createParty(ctx, nil, CreatePartyArgs{
+		Name: "MCP Replicated Co",
+		Role: "Customer",
+	})
+	if err != nil || res.IsError || !out.Success {
+		t.Fatalf("createParty failed: err=%v res=%+v", err, res)
+	}
+
+	deadline := time.Now().Add(10 * time.Second)
+	var count int64
+	for time.Now().Before(deadline) {
+		mgrB.GetDB().Table("Party").Where("name = ?", "MCP Replicated Co").Count(&count)
+		if count == 1 {
+			break
+		}
+		time.Sleep(100 * time.Millisecond)
+	}
+	if count != 1 {
+		t.Fatalf("expected MCP write 'MCP Replicated Co' to replicate to Node B, got count=%d", count)
 	}
 }
