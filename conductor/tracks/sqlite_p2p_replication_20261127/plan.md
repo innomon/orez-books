@@ -1,6 +1,6 @@
 # Implementation Plan: SQLite P2P Replication (`sqlite-p2p`)
 
-## Phase 1: Dependency Setup, Config & Pre-Sync Backup
+## Phase 1: Dependency Setup, Config & Pre-Sync Backup [checkpoint: 5572c15]
 - [x] Task: Clone/vendor `sqlite-p2p` and wire `go.mod` replace (79c47bc)
     - [x] Clone `https://github.com/innomon/sqlite-p2p` locally and configure `go.mod` `replace`
     - [x] Verify Cgo-free compilation (`go build ./...` and `wails build -tags webkit2_41`)
@@ -10,18 +10,18 @@
 - [x] Task: Implement pre-sync SQLite backup helper in `pkg/database` (8806487)
     - [x] Write failing tests for automatic pre-sync backup creation in `pkg/database/manager_test.go`
     - [x] Implement `BackupDatabase` helper in `pkg/database/manager.go`
-- [ ] Task: Conductor - User Manual Verification 'Phase 1: Dependency Setup, Config & Pre-Sync Backup' (Protocol in workflow.md)
+- [x] Task: Conductor - User Manual Verification 'Phase 1: Dependency Setup, Config & Pre-Sync Backup' (Protocol in workflow.md)
 
 ## Phase 2: Replication Service & Accounting Integrity
-- [ ] Task: Implement `pkg/replication` wrapping `sqlite-p2p`
-    - [ ] Write failing unit and two-node replication tests in `pkg/replication/replication_test.go`
-    - [ ] Implement `pkg/replication/` service with HLC/LWW conflict resolution and `database.Manager` integration
-- [ ] Task: Implement post-sync accounting ledger & foreign-key integrity checks
-    - [ ] Write failing tests for unbalanced ledger detection and foreign-key verification after sync
-    - [ ] Implement post-sync integrity validator in `pkg/replication/`
-- [ ] Task: Integrate replication tracking with `cmd/mcp-server`
-    - [ ] Write failing tests verifying MCP writes replicate to a peer node
-    - [ ] Wire replication hooks/change tracking into `cmd/mcp-server` without logging PII
+- [x] Task: Implement `pkg/replication` wrapping `sqlite-p2p` (f786af9)
+    - [x] Write failing unit and two-node replication tests in `pkg/replication/replication_test.go`
+    - [x] Implement `pkg/replication/` service with HLC/LWW conflict resolution and `database.Manager` integration
+- [x] Task: Implement post-sync accounting ledger & foreign-key integrity checks (dfcd5c8)
+    - [x] Write failing tests for unbalanced ledger detection and foreign-key verification after sync
+    - [x] Implement post-sync integrity validator in `pkg/replication/`
+- [x] Task: Integrate replication tracking with `cmd/mcp-server` (ec43bb1)
+    - [x] Write failing tests verifying MCP writes replicate to a peer node
+    - [x] Wire replication hooks/change tracking into `cmd/mcp-server` without logging PII
 - [ ] Task: Conductor - User Manual Verification 'Phase 2: Replication Service & Accounting Integrity' (Protocol in workflow.md)
 
 ## Phase 3: Wails Lifecycle & Frontend Sync UI
