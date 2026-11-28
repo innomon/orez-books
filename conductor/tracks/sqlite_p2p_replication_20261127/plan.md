@@ -1,15 +1,15 @@
 # Implementation Plan: SQLite P2P Replication (`sqlite-p2p`)
 
 ## Phase 1: Dependency Setup, Config & Pre-Sync Backup
-- [ ] Task: Clone/vendor `sqlite-p2p` and wire `go.mod` replace
-    - [ ] Clone `https://github.com/innomon/sqlite-p2p` locally and configure `go.mod` `replace`
-    - [ ] Verify Cgo-free compilation (`go build ./...` and `wails build -tags webkit2_41`)
-- [ ] Task: Extend `pkg/config` and handcrafted CLI for peer & node identity management
-    - [ ] Write failing tests for peer list, node identity, and sync config persistence in `pkg/config/config_test.go`
-    - [ ] Implement peer/node identity config structs and handcrafted CLI commands/flags (no `spf13`)
-- [ ] Task: Implement pre-sync SQLite backup helper in `pkg/database`
-    - [ ] Write failing tests for automatic pre-sync backup creation in `pkg/database/manager_test.go`
-    - [ ] Implement `BackupDatabase` helper in `pkg/database/manager.go`
+- [x] Task: Clone/vendor `sqlite-p2p` and wire `go.mod` replace (79c47bc)
+    - [x] Clone `https://github.com/innomon/sqlite-p2p` locally and configure `go.mod` `replace`
+    - [x] Verify Cgo-free compilation (`go build ./...` and `wails build -tags webkit2_41`)
+- [x] Task: Extend `pkg/config` and handcrafted CLI for peer & node identity management (b2befca)
+    - [x] Write failing tests for peer list, node identity, and sync config persistence in `pkg/config/config_test.go`
+    - [x] Implement peer/node identity config structs and handcrafted CLI commands/flags (no `spf13`)
+- [x] Task: Implement pre-sync SQLite backup helper in `pkg/database` (8806487)
+    - [x] Write failing tests for automatic pre-sync backup creation in `pkg/database/manager_test.go`
+    - [x] Implement `BackupDatabase` helper in `pkg/database/manager.go`
 - [ ] Task: Conductor - User Manual Verification 'Phase 1: Dependency Setup, Config & Pre-Sync Backup' (Protocol in workflow.md)
 
 ## Phase 2: Replication Service & Accounting Integrity

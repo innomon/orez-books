@@ -1,8 +1,0 @@
-{
-  "track_id": "mcp_hardening_20261127",
-  "type": "feature",
-  "status": "completed",
-  "created_at": "2026-11-27T15:40:45Z",
-  "updated_at": "2026-11-27T16:15:00Z",
-  "description": "Expand and harden MCP server with create_payment, update_party, and accounting validation"
-}
