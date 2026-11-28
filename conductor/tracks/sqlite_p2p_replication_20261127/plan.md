@@ -12,7 +12,7 @@
     - [x] Implement `BackupDatabase` helper in `pkg/database/manager.go`
 - [x] Task: Conductor - User Manual Verification 'Phase 1: Dependency Setup, Config & Pre-Sync Backup' (Protocol in workflow.md)
 
-## Phase 2: Replication Service & Accounting Integrity
+## Phase 2: Replication Service & Accounting Integrity [checkpoint: 6942385]
 - [x] Task: Implement `pkg/replication` wrapping `sqlite-p2p` (f786af9)
     - [x] Write failing unit and two-node replication tests in `pkg/replication/replication_test.go`
     - [x] Implement `pkg/replication/` service with HLC/LWW conflict resolution and `database.Manager` integration
@@ -22,13 +22,13 @@
 - [x] Task: Integrate replication tracking with `cmd/mcp-server` (ec43bb1)
     - [x] Write failing tests verifying MCP writes replicate to a peer node
     - [x] Wire replication hooks/change tracking into `cmd/mcp-server` without logging PII
-- [ ] Task: Conductor - User Manual Verification 'Phase 2: Replication Service & Accounting Integrity' (Protocol in workflow.md)
+- [x] Task: Conductor - User Manual Verification 'Phase 2: Replication Service & Accounting Integrity' (Protocol in workflow.md)
 
 ## Phase 3: Wails Lifecycle & Frontend Sync UI
-- [ ] Task: Integrate background sync lifecycle and Wails bindings in `app.go`
-    - [ ] Write failing Go tests for `App` sync start/stop, peer CRUD, and manual sync methods
-    - [ ] Implement `App` startup/shutdown sync goroutine, Wails bindings, and runtime status events
-- [ ] Task: Add Vue 3 sync status and peer management UI
-    - [ ] Regenerate Wails JS/TS bindings and add frontend sync controls (`<script setup>` + TypeScript)
-    - [ ] Verify production build (`wails build -tags webkit2_41`) and full test suite (`CI=true go test -cover ./...`)
+- [x] Task: Integrate background sync lifecycle and Wails bindings in `app.go` (4d03d98)
+    - [x] Write failing Go tests for `App` sync start/stop, peer CRUD, and manual sync methods
+    - [x] Implement `App` startup/shutdown sync goroutine, Wails bindings, and runtime status events
+- [x] Task: Add Vue 3 sync status and peer management UI (9886b4a)
+    - [x] Regenerate Wails JS/TS bindings and add frontend sync controls (`<script setup>` + TypeScript)
+    - [x] Verify production build (`wails build -tags webkit2_41`) and full test suite (`CI=true go test -cover ./...`)
 - [ ] Task: Conductor - User Manual Verification 'Phase 3: Wails Lifecycle & Frontend Sync UI' (Protocol in workflow.md)
