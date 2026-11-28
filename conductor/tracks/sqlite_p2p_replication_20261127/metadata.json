@@ -1,8 +1,8 @@
 {
   "track_id": "sqlite_p2p_replication_20261127",
   "type": "feature",
-  "status": "new",
+  "status": "completed",
   "created_at": "2026-11-27T16:28:30Z",
-  "updated_at": "2026-11-27T16:28:30Z",
+  "updated_at": "2026-11-28T04:14:00Z",
   "description": "add replication support by implementing sqlite-p2p https://github.com/innomon/sqlite-p2p"
 }

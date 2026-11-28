@@ -24,11 +24,11 @@
     - [x] Wire replication hooks/change tracking into `cmd/mcp-server` without logging PII
 - [x] Task: Conductor - User Manual Verification 'Phase 2: Replication Service & Accounting Integrity' (Protocol in workflow.md)
 
-## Phase 3: Wails Lifecycle & Frontend Sync UI
+## Phase 3: Wails Lifecycle & Frontend Sync UI [checkpoint: 5e85896]
 - [x] Task: Integrate background sync lifecycle and Wails bindings in `app.go` (4d03d98)
     - [x] Write failing Go tests for `App` sync start/stop, peer CRUD, and manual sync methods
     - [x] Implement `App` startup/shutdown sync goroutine, Wails bindings, and runtime status events
 - [x] Task: Add Vue 3 sync status and peer management UI (9886b4a)
     - [x] Regenerate Wails JS/TS bindings and add frontend sync controls (`<script setup>` + TypeScript)
     - [x] Verify production build (`wails build -tags webkit2_41`) and full test suite (`CI=true go test -cover ./...`)
-- [ ] Task: Conductor - User Manual Verification 'Phase 3: Wails Lifecycle & Frontend Sync UI' (Protocol in workflow.md)
+- [x] Task: Conductor - User Manual Verification 'Phase 3: Wails Lifecycle & Frontend Sync UI' (Protocol in workflow.md)
