@@ -6,18 +6,24 @@ import (
 	"os"
 	"path/filepath"
 	"runtime"
+	"sync"
+	"time"
 
 	"orez-books/pkg/config"
 	"orez-books/pkg/database"
+	"orez-books/pkg/replication"
 
 	wailsRuntime "github.com/wailsapp/wails/v2/pkg/runtime"
 )
 
 // App struct
 type App struct {
-	ctx       context.Context
-	dbManager *database.Manager
-	config    *config.Config
+	ctx        context.Context
+	dbManager  *database.Manager
+	config     *config.Config
+	replMu     sync.Mutex
+	replSvc    *replication.Service
+	syncCancel context.CancelFunc
 }
 
 // NewApp creates a new App application struct
@@ -33,6 +39,12 @@ func NewApp() *App {
 // so we can call the runtime methods
 func (a *App) startup(ctx context.Context) {
 	a.ctx = ctx
+}
+
+// shutdown is called when the app is closing.
+func (a *App) shutdown(ctx context.Context) {
+	_ = a.StopReplication()
+	_ = a.dbManager.Close()
 }
 
 // CheckDbAccess checks if a file is readable and writable
@@ -70,7 +82,7 @@ func (a *App) GetDbDefaultPath(companyName string) string {
 
 	dbsPath := filepath.Join(docsDir, "Frappe Books")
 	backupPath := filepath.Join(dbsPath, "backups")
-	
+
 	_ = os.MkdirAll(backupPath, 0755)
 
 	dbFilePath := filepath.Join(dbsPath, fmt.Sprintf("%s.books.db", companyName))
@@ -87,7 +99,7 @@ func (a *App) GetDbDefaultPath(companyName string) string {
 		if err == nil && res == "New" {
 			timestamp := "new" // In a real scenario, format current time
 			dbFilePath = filepath.Join(dbsPath, fmt.Sprintf("%s_%s.books.db", companyName, timestamp))
-			
+
 			wailsRuntime.MessageDialog(a.ctx, wailsRuntime.MessageDialogOptions{
 				Type:    wailsRuntime.InfoDialog,
 				Title:   "New File",
@@ -172,7 +184,13 @@ func (a *App) DbCreate(dbPath string, countryCode string) error {
 	if err != nil {
 		return err
 	}
-	return a.dbManager.MigrateFromSchemas(countryCode)
+	if err := a.dbManager.MigrateFromSchemas(countryCode); err != nil {
+		return err
+	}
+	if a.config != nil && a.config.GetReplicationConfig().Enabled {
+		_ = a.StartReplication()
+	}
+	return nil
 }
 
 // DbConnect connects to an existing database
@@ -182,11 +200,18 @@ func (a *App) DbConnect(dbPath string) error {
 		return err
 	}
 	// We might want to pass countryCode here too if we store it in config
-	return a.dbManager.MigrateFromSchemas("-")
+	if err := a.dbManager.MigrateFromSchemas("-"); err != nil {
+		return err
+	}
+	if a.config != nil && a.config.GetReplicationConfig().Enabled {
+		_ = a.StartReplication()
+	}
+	return nil
 }
 
 // DbClose closes the current database connection
 func (a *App) DbClose() error {
+	_ = a.StopReplication()
 	return a.dbManager.Close()
 }
 
@@ -210,3 +235,160 @@ func (a *App) ConfigGetAll() map[string]interface{} {
 	return a.config.GetAll()
 }
 
+// GetReplicationConfig returns the current P2P replication configuration.
+func (a *App) GetReplicationConfig() config.ReplicationConfig {
+	if a.config == nil {
+		return config.ReplicationConfig{}
+	}
+	return a.config.GetReplicationConfig()
+}
+
+// SaveReplicationConfig persists the P2P replication configuration.
+func (a *App) SaveReplicationConfig(rc config.ReplicationConfig) error {
+	if a.config == nil {
+		return fmt.Errorf("config not initialized")
+	}
+	return a.config.SaveReplicationConfig(rc)
+}
+
+// AddReplicationPeer adds or updates a peer in the replication config and connects if running.
+func (a *App) AddReplicationPeer(peer config.PeerConfig) error {
+	if a.config == nil {
+		return fmt.Errorf("config not initialized")
+	}
+	if err := a.config.AddPeer(peer); err != nil {
+		return err
+	}
+	a.replMu.Lock()
+	svc := a.replSvc
+	a.replMu.Unlock()
+	if svc != nil {
+		_ = svc.ConnectEndpoint(peer.Endpoint)
+		a.emitReplicationStatus()
+	}
+	return nil
+}
+
+// RemoveReplicationPeer removes a peer from the replication config.
+func (a *App) RemoveReplicationPeer(id string) error {
+	if a.config == nil {
+		return fmt.Errorf("config not initialized")
+	}
+	return a.config.RemovePeer(id)
+}
+
+// StartReplication starts the sqlite-p2p replication service and background sync loop.
+func (a *App) StartReplication() error {
+	a.replMu.Lock()
+	if a.replSvc != nil {
+		a.replMu.Unlock()
+		return nil
+	}
+
+	rc := a.GetReplicationConfig()
+	svc := replication.NewService(a.dbManager, replication.Options{
+		Config:        rc,
+		PreSyncBackup: true,
+	})
+	baseCtx := a.ctx
+	if baseCtx == nil {
+		baseCtx = context.Background()
+	}
+	if err := svc.Start(baseCtx); err != nil {
+		a.replMu.Unlock()
+		return err
+	}
+
+	syncCtx, cancel := context.WithCancel(baseCtx)
+	a.replSvc = svc
+	a.syncCancel = cancel
+	a.replMu.Unlock()
+
+	interval := time.Duration(rc.CDCIntervalMs) * time.Millisecond
+	if interval < 500*time.Millisecond {
+		interval = 2 * time.Second
+	}
+	go func() {
+		ticker := time.NewTicker(interval)
+		defer ticker.Stop()
+		for {
+			select {
+			case <-syncCtx.Done():
+				return
+			case <-ticker.C:
+				_, _ = svc.SyncNow(syncCtx)
+				a.emitReplicationStatus()
+			}
+		}
+	}()
+
+	a.emitReplicationStatus()
+	return nil
+}
+
+// StopReplication stops the background sync goroutine and closes the replication service.
+func (a *App) StopReplication() error {
+	a.replMu.Lock()
+	cancel := a.syncCancel
+	svc := a.replSvc
+	a.syncCancel = nil
+	a.replSvc = nil
+	a.replMu.Unlock()
+
+	if cancel != nil {
+		cancel()
+	}
+	if svc != nil {
+		err := svc.Stop()
+		a.emitReplicationStatus()
+		return err
+	}
+	return nil
+}
+
+// TriggerReplicationSync immediately flushes pending local CDC changes.
+func (a *App) TriggerReplicationSync() (int, error) {
+	a.replMu.Lock()
+	svc := a.replSvc
+	a.replMu.Unlock()
+
+	if svc == nil {
+		return 0, fmt.Errorf("replication service is not running")
+	}
+	ctx := a.ctx
+	if ctx == nil {
+		ctx = context.Background()
+	}
+	n, err := svc.SyncNow(ctx)
+	a.emitReplicationStatus()
+	return n, err
+}
+
+// GetReplicationStatus returns the current replication status snapshot.
+func (a *App) GetReplicationStatus() replication.Status {
+	a.replMu.Lock()
+	svc := a.replSvc
+	a.replMu.Unlock()
+
+	if svc == nil {
+		rc := a.GetReplicationConfig()
+		return replication.Status{
+			Running:    false,
+			NodeID:     rc.NodeID,
+			SwarmTopic: rc.SwarmTopic,
+		}
+	}
+	return svc.Status()
+}
+
+// VerifyReplicationIntegrity runs post-sync accounting ledger and foreign-key checks.
+func (a *App) VerifyReplicationIntegrity() (replication.IntegrityReport, error) {
+	return replication.VerifyAccountingIntegrity(a.dbManager.GetDB())
+}
+
+func (a *App) emitReplicationStatus() {
+	if a.ctx == nil || a.ctx.Value("frontend") == nil {
+		return
+	}
+	wailsRuntime.EventsEmit(a.ctx, "replication:status", a.GetReplicationStatus())
+}
