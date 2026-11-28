@@ -32,3 +32,6 @@
     - [x] Regenerate Wails JS/TS bindings and add frontend sync controls (`<script setup>` + TypeScript)
     - [x] Verify production build (`wails build -tags webkit2_41`) and full test suite (`CI=true go test -cover ./...`)
 - [x] Task: Conductor - User Manual Verification 'Phase 3: Wails Lifecycle & Frontend Sync UI' (Protocol in workflow.md)
+
+## Phase: Review Fixes
+- [x] Task: Apply review suggestions f3c76ff
