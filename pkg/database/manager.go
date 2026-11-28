@@ -5,6 +5,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"time"
 
 	"github.com/glebarez/sqlite"
 	"gorm.io/gorm"
@@ -172,4 +173,34 @@ func (m *Manager) mapFieldTypeToSQLite(ft FieldType) string {
 
 func (m *Manager) GetDB() *gorm.DB {
 	return m.db
+}
+
+// GetDBPath returns the filesystem path of the currently connected database.
+func (m *Manager) GetDBPath() string {
+	return m.dbPath
+}
+
+// BackupDatabase creates an atomic SQLite snapshot of the current database using VACUUM INTO.
+// If backupDir is empty, backups are placed in a "backups" subdirectory next to the database file.
+func (m *Manager) BackupDatabase(backupDir string) (string, error) {
+	if m.db == nil || m.dbPath == "" {
+		return "", fmt.Errorf("database not connected")
+	}
+
+	if backupDir == "" {
+		backupDir = filepath.Join(filepath.Dir(m.dbPath), "backups")
+	}
+	if err := os.MkdirAll(backupDir, 0755); err != nil {
+		return "", fmt.Errorf("failed to create backup directory: %w", err)
+	}
+
+	base := filepath.Base(m.dbPath)
+	timestamp := time.Now().Format("20060102_150405.000000000")
+	backupPath := filepath.Join(backupDir, fmt.Sprintf("%s.%s.bak", base, timestamp))
+
+	if err := m.db.Exec("VACUUM INTO ?", backupPath).Error; err != nil {
+		return "", fmt.Errorf("failed to create database backup: %w", err)
+	}
+
+	return backupPath, nil
 }

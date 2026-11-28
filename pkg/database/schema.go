@@ -58,23 +58,23 @@ type Field struct {
 }
 
 type Schema struct {
-	Name            string   `json:"name"`
-	Label           string   `json:"label"`
-	Fields          []Field  `json:"fields"`
-	IsTree          bool     `json:"isTree,omitempty"`
-	Extends         string   `json:"extends,omitempty"`
-	IsChild         bool     `json:"isChild,omitempty"`
-	IsSingle        bool     `json:"isSingle,omitempty"`
-	IsAbstract      bool     `json:"isAbstract,omitempty"`
-	TableFields     []string `json:"tableFields,omitempty"`
-	IsSubmittable   bool     `json:"isSubmittable,omitempty"`
-	KeywordFields   []string `json:"keywordFields,omitempty"`
-	QuickEditFields []string `json:"quickEditFields,omitempty"`
+	Name             string   `json:"name"`
+	Label            string   `json:"label"`
+	Fields           []Field  `json:"fields"`
+	IsTree           bool     `json:"isTree,omitempty"`
+	Extends          string   `json:"extends,omitempty"`
+	IsChild          bool     `json:"isChild,omitempty"`
+	IsSingle         bool     `json:"isSingle,omitempty"`
+	IsAbstract       bool     `json:"isAbstract,omitempty"`
+	TableFields      []string `json:"tableFields,omitempty"`
+	IsSubmittable    bool     `json:"isSubmittable,omitempty"`
+	KeywordFields    []string `json:"keywordFields,omitempty"`
+	QuickEditFields  []string `json:"quickEditFields,omitempty"`
 	LinkDisplayField string   `json:"linkDisplayField,omitempty"`
-	Create          bool     `json:"create,omitempty"`
-	Naming          string   `json:"naming,omitempty"`
-	TitleField      string   `json:"titleField,omitempty"`
-	RemoveFields    []string `json:"removeFields,omitempty"`
+	Create           bool     `json:"create,omitempty"`
+	Naming           string   `json:"naming,omitempty"`
+	TitleField       string   `json:"titleField,omitempty"`
+	RemoveFields     []string `json:"removeFields,omitempty"`
 }
 
 type SchemaMap map[string]*Schema

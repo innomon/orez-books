@@ -2,6 +2,7 @@ package database
 
 import (
 	"os"
+	"path/filepath"
 	"testing"
 )
 
@@ -72,4 +73,50 @@ func TestManager_CreateAndConnect(t *testing.T) {
 	}
 
 	m.Close()
+}
+
+func TestManager_BackupDatabase_Red(t *testing.T) {
+	m := NewManager()
+
+	// Disconnected backup should fail
+	if _, err := m.BackupDatabase(""); err == nil {
+		t.Fatalf("expected error when backing up disconnected manager")
+	}
+
+	dir := t.TempDir()
+	dbPath := filepath.Join(dir, "company.books.db")
+	if err := m.CreateNewDatabase(dbPath); err != nil {
+		t.Fatalf("CreateNewDatabase failed: %v", err)
+	}
+	defer m.Close()
+
+	if err := m.Migrate(); err != nil {
+		t.Fatalf("Migrate failed: %v", err)
+	}
+	if err := m.db.Create(&SingleValue{Name: "sync_check", Parent: "Sys", Fieldname: "k", Value: "v1"}).Error; err != nil {
+		t.Fatalf("Create SingleValue failed: %v", err)
+	}
+
+	backupPath, err := m.BackupDatabase("")
+	if err != nil {
+		t.Fatalf("BackupDatabase failed: %v", err)
+	}
+	if _, err := os.Stat(backupPath); err != nil {
+		t.Fatalf("backup file not found at %s: %v", backupPath, err)
+	}
+
+	// Verify backup contains the data
+	m2 := NewManager()
+	if err := m2.Connect(backupPath); err != nil {
+		t.Fatalf("Connect to backup failed: %v", err)
+	}
+	defer m2.Close()
+
+	var sv SingleValue
+	if err := m2.GetDB().First(&sv, "name = ?", "sync_check").Error; err != nil {
+		t.Fatalf("expected SingleValue in backup: %v", err)
+	}
+	if sv.Value != "v1" {
+		t.Fatalf("expected v1, got %s", sv.Value)
+	}
 }
