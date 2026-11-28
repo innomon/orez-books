@@ -9,8 +9,9 @@
 
 ## Database & Persistence
 - **Engine:** SQLite (local-first `.books.db` files)
-- **Driver:** `modernc.org/sqlite v1.46.1` via `github.com/glebarez/sqlite v1.11.0` (Cgo-free)
+- **Driver:** `modernc.org/sqlite v1.59.0` (Cgo-free, unified across GORM via `third_party/glebarez-sqlite` and `sqlite-p2p`)
 - **ORM:** `gorm.io/gorm v1.31.1`
+- **P2P Replication:** `sqlite-p2p` + `go-pear` (vendored under `third_party/`, wired via `go.mod` `replace`, `pkg/replication/`)
 
 ## Frontend
 - **Framework:** Vue.js 3 (`^3.2.40`) with Composition API (`<script setup>`)
