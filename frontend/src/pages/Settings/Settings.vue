@@ -21,7 +21,8 @@
       </FormHeader>
 
       <!-- Section Container -->
-      <div v-if="doc" class="overflow-auto custom-scroll custom-scroll-thumb1">
+      <ReplicationSettings v-if="activeTab === 'Replication'" />
+      <div v-else-if="doc" class="overflow-auto custom-scroll custom-scroll-thumb1">
         <CommonFormSection
           v-for="([name, fields], idx) in activeGroup.entries()"
           :key="name + idx"
@@ -75,6 +76,20 @@
         >
           {{ tabLabels[key] }}
         </div>
+        <div
+          class="text-sm cursor-pointer"
+          :class="
+            activeTab === 'Replication'
+              ? 'text-gray-900 dark:text-gray-25 font-semibold border-t-2 border-gray-800 dark:border-gray-100'
+              : 'text-gray-700 dark:text-gray-200 '
+          "
+          :style="{
+            paddingTop: activeTab === 'Replication' ? 'calc(1rem - 2px)' : '1rem',
+          }"
+          @click="activeTab = 'Replication'"
+        >
+          {{ t`Replication` }}
+        </div>
       </div>
     </template>
   </FormContainer>
@@ -98,11 +113,12 @@ import { docsPathRef } from 'src/utils/refs';
 import { UIGroupedFields } from 'src/utils/types';
 import { computed, defineComponent, inject } from 'vue';
 import CommonFormSection from '../CommonForm/CommonFormSection.vue';
+import ReplicationSettings from './ReplicationSettings.vue';
 
 const COMPONENT_NAME = 'Settings';
 
 export default defineComponent({
-  components: { FormContainer, Button, FormHeader, CommonFormSection },
+  components: { FormContainer, Button, FormHeader, CommonFormSection, ReplicationSettings },
   provide() {
     return { doc: computed(() => this.doc) };
   },
