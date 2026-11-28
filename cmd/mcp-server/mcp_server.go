@@ -444,6 +444,7 @@ func (m *MCPServer) createAccount(ctx context.Context, req *mcp.CallToolRequest,
 		}, nil, nil
 	}
 
+	m.triggerReplicationSync(ctx)
 	return &mcp.CallToolResult{
 		Content: []mcp.Content{&mcp.TextContent{Text: fmt.Sprintf("Account %s created successfully", args.Name)}},
 	}, map[string]interface{}{"success": true, "name": args.Name}, nil
@@ -474,6 +475,7 @@ func (m *MCPServer) updateAccount(ctx context.Context, req *mcp.CallToolRequest,
 		}, nil, nil
 	}
 
+	m.triggerReplicationSync(ctx)
 	return &mcp.CallToolResult{
 		Content: []mcp.Content{&mcp.TextContent{Text: fmt.Sprintf("Account %s updated successfully", args.Name)}},
 	}, map[string]interface{}{"success": true}, nil
@@ -624,6 +626,7 @@ func (m *MCPServer) createItem(ctx context.Context, req *mcp.CallToolRequest, ar
 		}, CreateItemResult{Success: false}, nil
 	}
 
+	m.triggerReplicationSync(ctx)
 	return &mcp.CallToolResult{
 		Content: []mcp.Content{&mcp.TextContent{Text: fmt.Sprintf("Item %s created successfully", args.Name)}},
 	}, CreateItemResult{Success: true, Name: args.Name}, nil
@@ -1051,6 +1054,7 @@ func (m *MCPServer) createJournalEntry(ctx context.Context, req *mcp.CallToolReq
 		}, nil, nil
 	}
 
+	m.triggerReplicationSync(ctx)
 	return &mcp.CallToolResult{
 		Content: []mcp.Content{&mcp.TextContent{Text: fmt.Sprintf("Journal Entry %s created successfully", jvName)}},
 	}, map[string]interface{}{"success": true, "name": jvName}, nil
