@@ -1,0 +1,9 @@
+{
+  "id": "hyperbeam_p2p_streaming_tunnel",
+  "name": "HyperBeam P2P Streaming Tunnel Subsystem",
+  "type": "feature",
+  "status": "completed",
+  "created_at": "2026-09-04T10:14:00Z",
+  "updated_at": "2026-09-04T10:43:00Z",
+  "description": "Implement pure Go Holepunch-compatible HyperBeam (pkg/hyperbeam) 1-to-1 end-to-end encrypted ephemeral streaming pipe over HyperDHT with passphrase wordlist generation and CLI 'pear beam' command."
+}

@@ -1,0 +1,8 @@
+{
+  "id": "corestore_and_hyperbee_wire_interoperability",
+  "name": "Corestore Engine & Hyperbee Wire Interoperability",
+  "type": "feature",
+  "status": "completed",
+  "created_at": "2026-09-04T08:15:00Z",
+  "description": "Implement pure Go Holepunch-compatible Corestore (pkg/corestore) with deterministic primaryKey key derivation, session namespaces, and all-to-all Protomux replication, and align Hyperbee (pkg/hyperbee) with Holepunch JS Header Block 0, CAS, Diff, and History streams."
+}

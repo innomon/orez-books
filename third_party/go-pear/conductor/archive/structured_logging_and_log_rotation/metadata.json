@@ -1,0 +1,8 @@
+{
+  "id": "structured_logging_and_log_rotation",
+  "name": "Structured Logging & Zero-Dependency Log Rotation Subsystem",
+  "type": "feature",
+  "status": "completed",
+  "created_at": "2026-09-03T21:43:25Z",
+  "description": "Implement structured logging and zero-dependency log rotation subsystem (pkg/logger) based on structured_logging_pattern.md."
+}

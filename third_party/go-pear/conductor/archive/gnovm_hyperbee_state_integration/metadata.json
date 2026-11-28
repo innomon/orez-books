@@ -1,0 +1,10 @@
+{
+  "id": "gnovm_hyperbee_state_integration",
+  "name": "GnoVM Hyperbee State Integration & Smart Contract Engine",
+  "type": "feature",
+  "status": "completed",
+  "created_at": "2026-09-04T08:26:00Z",
+  "updated_at": "2026-09-04T10:02:00Z",
+  "description": "Integrate GnoVM runtime (pkg/runtime/gno) with Corestore and Hyperbee distributed state feeds, enabling deterministic contract execution, state mutation commit logs, and decentralized app state replication."
+}
+

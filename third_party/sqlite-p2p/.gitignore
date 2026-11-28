@@ -1,0 +1,12 @@
+bin/
+*.db
+*.db-wal
+*.db-shm
+**/.crm_data/
+coverage.out
+data/
+*.hypercore
+.env
+**/.env
+*.sync-conflict-*
+

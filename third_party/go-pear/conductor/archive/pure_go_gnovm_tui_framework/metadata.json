@@ -1,0 +1,8 @@
+{
+  "id": "pure_go_gnovm_tui_framework",
+  "name": "Pure Go GnoVM Terminal UI Framework & Runtime",
+  "type": "feature",
+  "status": "completed",
+  "created_at": "2026-09-04T10:14:00Z",
+  "description": "Implement pure Go Terminal UI engine (pkg/tui) and GnoVM native host bindings (replacing Bare JS qvac template) for building reactive peer-to-peer desktop terminal applications."
+}

@@ -1,0 +1,9 @@
+{
+  "id": "hypertracker_telemetry_and_metrics",
+  "name": "HyperTracker Telemetry & Swarm Metrics Engine",
+  "type": "feature",
+  "status": "completed",
+  "created_at": "2026-09-04T10:14:00Z",
+  "updated_at": "2026-09-04T11:05:00Z",
+  "description": "Implement pure Go Holepunch-compatible HyperTracker (pkg/hypertracker) for real-time peer connection statistics, upload/download bandwidth monitoring, Merkle verification latency tracking, and CLI 'pear track' command."
+}

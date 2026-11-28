@@ -1,0 +1,8 @@
+{
+  "id": "hypercore_v10_protocol_interoperability",
+  "name": "Hypercore v10 Protocol Interoperability & Wire Engine",
+  "type": "feature",
+  "status": "completed",
+  "created_at": "2026-09-04T06:20:00Z",
+  "description": "Align Hypercore cryptographic hashing, compact-encoding extensions, capabilities, manifest/multisig verification, wire protocol messages (0-9), bitfield management, and replication engine with Holepunch Hypercore v10 reference JS."
+}

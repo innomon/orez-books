@@ -1,0 +1,8 @@
+{
+  "id": "udx_and_nat_traversal_holepunching",
+  "name": "UDX Multiplexed Datagram & UDP Holepunching Transport",
+  "type": "feature",
+  "status": "completed",
+  "created_at": "2026-09-04T07:15:00Z",
+  "description": "Implement pure Go Holepunch-compatible UDX (pkg/udx) reliable multiplexed UDP datagram transport, NAT mapping discovery (STUN/UPnP candidate probing), and UDP holepunching coordinate exchange over HyperDHT."
+}

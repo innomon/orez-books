@@ -1,0 +1,8 @@
+{
+  "id": "gnovm_runtime_integration",
+  "name": "GnoVM Runtime Integration (Replacing Bare JS Engine)",
+  "type": "feature",
+  "status": "completed",
+  "created_at": "2026-09-03T21:29:46Z",
+  "description": "Integrate GnoVM execution engine (pkg/runtime/gno) as the native deterministic runtime for go-pear, replacing the Bare JS engine."
+}

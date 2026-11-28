@@ -1,0 +1,9 @@
+{
+  "id": "localdrive_and_mirror_drive_engine",
+  "name": "LocalDrive & MirrorDrive Synchronization Engine",
+  "type": "feature",
+  "status": "completed",
+  "created_at": "2026-09-04T10:14:00Z",
+  "updated_at": "2026-09-04T10:26:00Z",
+  "description": "Implement pure Go Holepunch-compatible LocalDrive (pkg/localdrive) POSIX filesystem abstraction conforming to the Drive interface, and MirrorDrive (pkg/mirrordrive) differential sync engine between Hyperdrive and LocalDrive."
+}

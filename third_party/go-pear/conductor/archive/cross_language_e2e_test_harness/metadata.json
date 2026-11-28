@@ -1,0 +1,8 @@
+{
+  "id": "cross_language_e2e_test_harness",
+  "name": "Cross-Language E2E Test Harness & Wire Conformance Suite",
+  "type": "test",
+  "status": "completed",
+  "created_at": "2026-09-04T08:26:00Z",
+  "description": "Build an automated cross-language integration test harness executing Node.js Holepunch reference peers (hypercore, hyperbee, hyperdrive, hyperswarm, udx) against go-pear pure Go nodes over local TCP and UDX sockets."
+}
