@@ -46,6 +46,8 @@ func (m *Manager) Connect(dbPath string) error {
 	if err := db.Exec("PRAGMA foreign_keys = ON").Error; err != nil {
 		return fmt.Errorf("failed to enable foreign keys: %w", err)
 	}
+	_ = db.Exec("PRAGMA journal_mode = WAL").Error
+	_ = db.Exec("PRAGMA busy_timeout = 5000").Error
 
 	m.db = db
 	m.dbPath = dbPath
